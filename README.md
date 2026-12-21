@@ -2,7 +2,7 @@
 
 <br>
 
-[![Documentation](https://img.shields.io/badge/doc-on_website-green.svg)](https://modelorderreduction.readthedocs.io/en/latest/index.html)
+[![Documentation](https://img.shields.io/badge/doc-README-green.svg)](python/mor/README.md)
 [![Discord](https://img.shields.io/badge/chat-on_Discord-darkred.svg)](https://discord.com/channels/1196920567614419024/1196922978731049020)
 [![Support](https://img.shields.io/badge/support-on_GitHub_Discussions-blue.svg)](https://github.com/sofa-framework/sofa/discussions/categories/modelorderreduction)
 
@@ -25,28 +25,112 @@
 
 <br>
 
-This plugin allows you to considerably speed up your scene while maintaining good precision, try it out !
+This plugin speeds up the simulation of deformable objects in SOFA by reducing their number of degrees of freedom, and
+the number of elements and contacts to compute. The original scene is not rewritten: a reduced model is computed once,
+then applied to the scene.
 
-It contains c++ components with python utilities allowing
-to perform model reduction and use these reduced model easily in a Sofa scene.
+## Quick start
 
-We recommand you to do the following :
+Compute the reduced model, once, in a Python script:
 
-- Check the documentation for **[requirements](https://modelorderreduction.readthedocs.io/en/latest/usage/install/requirement.html)**, **[installation](https://modelorderreduction.readthedocs.io/en/latest/usage/install/installation.html)** & **[tutorials](https://modelorderreduction.readthedocs.io/en/latest/usage/tutorial/tutorial.html)**.
+```python
+import mor
+import my_scene
+from mor.excitations import Ramp
 
-- To **[create an issue](https://github.com/SofaDefrost/ModelOrderReduction/issues)** if you have any problems/remarks while using this plugin.
+pull = Ramp("cable_node/cable", increment=1, maximum=5)
 
-- To reach for us on the **[sofa framework discussion forum](https://github.com/sofa-framework/sofa/discussions)** for any help for debugging problems.
- 
-- To join use directly on **[gitter to chat](https://app.gitter.im/#/room/#model-order-reduction:gitter.im)** about current development on MOR.   
+if __name__ == "__main__":
+    mor.train(my_scene.createScene, "beam", "path/to/the/model", excitation=pull, nb_steps=pull.nb_steps)
+```
 
-- Finally, you can contact us directly by mail :
-  - **olivier.goury@inria.fr**
-  - **felix.vanneste@inria.fr** 
+Use it in a scene:
+
+```python
+import mor
+import my_scene
+
+def createScene(root):
+    my_scene.createScene(root)
+    mor.apply(root.beam, "path/to/the/model")
+```
+
+The reduced model only reproduces the kind of motions seen in the training: the excitation must cover the motions
+expected in the simulation.
+
+**[Full documentation of `mor`](python/mor/README.md)**
+
+## Features
+
+- **Reduced space**: deformation modes computed by POD, with optional translation modes for objects which are not attached
+- **Hyper-reduction**: selection of a few weighted elements, or constant reduced stiffness for linear elasticity
+- **Contact reduction** (optional): one constraint per contact mode instead of one per contact
+- Several reduced objects in the same scene, and training simulations in parallel
+- Extensible: a new method is one Python file
+
+## Requirements
+
+- SOFA, with [SofaPython3](https://github.com/sofa-framework/SofaPython3)
+- NumPy
+- [SoftRobots](https://github.com/SofaDefrost/SoftRobots), only for some examples
+
+To build the plugin, see [how to build a plugin](https://www.sofa-framework.org/community/doc/plugins/build-a-plugin-from-sources/).
+
+## Examples
+
+Each example contains the original scene (`X.py`), the training (`X_train.py`), the reduced scene (`X_reduced.py`) and
+the reduced model (`X_model`), so the reduced scene can be run directly:
+
+```
+runSofa -l SofaPython3 examples/hexaBeam/HexaBeam_reduced.py
+```
+
+| Example | Shows |
+|---|---|
+| [hexaBeam](examples/hexaBeam) | A good first example: a beam actuated by two cables |
+| [cantileverBeam](examples/cantileverBeam) | Linear elasticity with a constant reduced stiffness |
+| [liver](examples/organs/liver) | Organ, including a hyperelastic version |
+| [SphereOnAPlane](examples/SphereOnAPlane) | Contact reduction, with friction |
+| [crossedBeams](examples/crossedBeams) | Two reduced objects in contact |
+| [diamond](examples/softRobots/diamond) | Soft robot, trained in parallel |
+| [pinchingFingers](examples/softRobots/pinchingFingers) | Two reduced fingers gripping an unreduced ball |
+| [sofiaComplete](examples/softRobots/sofiaLeg/sofiaComplete) | A complete walking robot |
+
+## Migration from the previous API
+
+`mor.reduction`, `mor.animation`, `mor.wrapper`, `mor.utility` and `mor.gui`, which generated scene files, are
+deprecated and will be removed. See the
+[migration guide](python/mor/README.md#migration-from-the-previous-api). Models which are already computed can be
+converted with `mor.load_legacy_model`.
+
+## Support
+
+- Questions: [GitHub Discussions](https://github.com/sofa-framework/sofa/discussions/categories/modelorderreduction) or
+  [Discord](https://discord.com/channels/1196920567614419024/1196922978731049020)
+- Bugs: [issues](https://github.com/SofaDefrost/ModelOrderReduction/issues)
+
+## How to cite
+
+Olivier Goury and Christian Duriez, *Fast, Generic, and Reliable Control and Simulation of Soft Robots Using Model Order
+Reduction*, IEEE Transactions on Robotics, 34(6), 1565-1576, 2018. [doi:10.1109/tro.2018.2861900](https://doi.org/10.1109/tro.2018.2861900)
+
+```bibtex
+@article{Goury2018,
+  author = {Olivier Goury and Christian Duriez},
+  title = {Fast, Generic, and Reliable Control and Simulation of Soft Robots Using Model Order Reduction},
+  journal = {{IEEE} Transactions on Robotics},
+  volume = {34},
+  number = {6},
+  pages = {1565--1576},
+  year = {2018},
+  month = dec,
+  doi = {10.1109/tro.2018.2861900}
+}
+```
 
 ## AUTHOR :
 
- - [Team DEFROST (INRIA/CRISTAL), Lille](https://team.inria.fr/defrost/)
+ - [Team DEFROST (INRIA/CRISTAL), Lille](https://www.defrost.inria.fr/)
 
 
 ## LICENCE :
