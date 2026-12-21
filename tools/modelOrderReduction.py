@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
 '''
+    DEPRECATED: this script uses the previous API of mor, which will be removed. Each folder of examples/ now contains a
+    script ..._train.py computing its reduced model with mor.train, and a scene ..._reduced.py using it with mor.apply.
+    See python/mor/README.md, and its migration guide.
+
     From this file you can launch the reduction of the different examples
     present inside the plugin:
         - diamond

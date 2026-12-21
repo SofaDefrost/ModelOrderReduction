@@ -28,6 +28,9 @@ to the templated scene thanks to the :func:`stlib:splib.animation.animate`
 ---------------------------------
 
 """
+from mor._deprecation import warn_deprecated
+warn_deprecated("mor.animation", "the excitations of mor.excitations")
+
 __all__=["shakingAnimations"]
 from mor.animation.shakingAnimations import defaultShaking
 from mor.animation.shakingAnimations import doingCircle
