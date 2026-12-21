@@ -1,34 +1,40 @@
-# Scenes to reduce are too heavy and slow to be simulated, so compute only a few iterations
+# The trainings are not scenes: they are run with python
+ignore "SphereOnAPlane/SphereOnAPlane_train.py"
+ignore "bouncingBall/SoftSphereFalling_train.py"
+ignore "caduceus/Caduceus_train.py"
+ignore "cantileverBeam/CantileverBeam_train.py"
+ignore "crossedBeams/CrossedBeams_train.py"
+ignore "hexaBeam/HexaBeam_train.py"
+ignore "organs/liver/Liver_train.py"
+ignore "organs/liver/LiverGravity_train.py"
+ignore "organs/liver/LiverHyperElastic_train.py"
+ignore "softRobots/cylinder/CableActuatedSoftCylinder_train.py"
+ignore "softRobots/diamond/DiamondRobot_train.py"
+ignore "softRobots/diamond/DiamondRobotHyperElastic_train.py"
+ignore "softRobots/finger/Finger_train.py"
+ignore "softRobots/multiGait/MultiGait_train.py"
+ignore "softRobots/pinchingFingers/PinchingFingers_train.py"
+ignore "softRobots/sofiaLeg/SofiaLeg_train.py"
+ignore "softRobots/sofiaLeg/sofiaComplete/Sofia_train.py"
 
-# Organs/liver
-# Original scenes are tested with timout. Reduced versions and debug scenes are tested
-iterations "organs/liver/liverFineHyperElastic.pyscn" "10"
-timeout "organs/liver/liverFineHyperElastic.pyscn" "120"
+# These scenes require the plugin SoftRobots.Inverse
+ignore "softRobots/cylinder/CableActuatedSoftCylinder.py"
+ignore "softRobots/cylinder/CableActuatedSoftCylinder_reduced.py"
 
-iterations "organs/liver/liverFine_gravity.py" "10"
-timeout "organs/liver/liverFine_gravity.py" "120"
-
-iterations "organs/liver/liverFine_rotationalActuation.py" "10"
-timeout "organs/liver/liverFine_rotationalActuation.py" "120"
-
-
-# Others
-iterations "others/caduceus/SphereOnAPlane.softSphereFalling.pyscn" "10"
-timeout "others/caduceus/SphereOnAPlane.softSphereFalling.pyscn" "120"
-
-iterations "others/caduceus/caduceusNG.pyscn" "10"
-timeout "others/caduceus/caduceusNG.pyscn" "120"
-
- 
-# SoftRobot
-iterations "softRobots/multiGait/multiGait.py" "20"
-timeout "softRobots/multiGait/multiGait.py" "120"
-
-iterations "softRobots/multiGait/reduced/reduced_multiGait.py" "20"
-timeout "softRobots/multiGait/reduced/reduced_multiGait.py" "120"
-
-ignore "softRobots/multiGait/reducedMultiGait-softRobot.pyscn" # TODO fix: MechanicalMatrixMapperMOR is missing 
-ignore "softRobots/multiGait/reduced/debug/debug_scene.py" # TODO fix: ODE solver is not copied during reduction process
-
-ignore "softRobots/sofiaLeg/sofiaComplete/sofiaSixLegs.py" # TODO fix: many errors in the scripts, methods signature changed, SOFA scene using old SofaPython API
-ignore "softRobots/sofiaLeg/sofiaComplete/DemoSofia.py" # TODO fix: depends on sofiaSixLegs.py . Should be fixed if sofiaSixLegs.py is working
+# These scenes are heavy and slow to simulate: only a few iterations are computed
+iterations "SphereOnAPlane/SphereOnAPlane.py" "10"
+timeout "SphereOnAPlane/SphereOnAPlane.py" "120"
+iterations "caduceus/Caduceus.py" "10"
+timeout "caduceus/Caduceus.py" "120"
+iterations "cantileverBeam/CantileverBeam.py" "10"
+timeout "cantileverBeam/CantileverBeam.py" "120"
+iterations "organs/liver/Liver.py" "10"
+timeout "organs/liver/Liver.py" "120"
+iterations "organs/liver/LiverGravity.py" "10"
+timeout "organs/liver/LiverGravity.py" "120"
+iterations "organs/liver/LiverHyperElastic.py" "10"
+timeout "organs/liver/LiverHyperElastic.py" "120"
+iterations "softRobots/multiGait/MultiGait.py" "20"
+timeout "softRobots/multiGait/MultiGait.py" "120"
+iterations "softRobots/multiGait/MultiGait_reduced.py" "20"
+timeout "softRobots/multiGait/MultiGait_reduced.py" "120"
