@@ -31,6 +31,7 @@ namespace sofa::component::solidmechanics::fem::elastic
 }
 namespace sofa::component::forcefield
 {
+    extern void registerReducedStiffnessForceField(sofa::core::ObjectFactory* factory);
     extern void registerHyperReducedHexahedronFEMForceField(sofa::core::ObjectFactory* factory);
     extern void registerHyperReducedTetrahedronHyperelasticityFEMForceField(sofa::core::ObjectFactory* factory);
     extern void registerHyperReducedTetrahedronFEMForceField(sofa::core::ObjectFactory* factory);
@@ -98,6 +99,7 @@ void registerObjects(sofa::core::ObjectFactory* factory)
     sofa::component::forcefield::registerHyperReducedHexahedronFEMForceField(factory);
     sofa::component::forcefield::registerHyperReducedTetrahedronHyperelasticityFEMForceField(factory);
     sofa::component::forcefield::registerHyperReducedTetrahedronFEMForceField(factory);
+    sofa::component::forcefield::registerReducedStiffnessForceField(factory);
     sofa::component::mapping::registerMORContactMapping(factory);
     sofa::component::mapping::registerModelOrderReductionMapping(factory);
     sofa::component::constraint::lagrangian::model::registerMORUnilateralInteractionConstraint(factory);
