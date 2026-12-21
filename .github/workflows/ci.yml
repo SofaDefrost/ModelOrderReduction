@@ -102,6 +102,13 @@ jobs:
           echo '----------------------'
           python -c "import sys; print('sys.version = ' + str(sys.version)); print('sys.path = ' + str(sys.path))"
 
+      - name: Run tests
+        id: unit-tests
+        shell: bash
+        run: |
+          # Without any test, ctest would succeed
+          ctest --test-dir "$WORKSPACE_BUILD_PATH" --output-on-failure --no-tests=error
+
       - name: Notify dashboard
         if: always() && startsWith(github.repository, 'SofaDefrost') && startsWith(github.ref, 'refs/heads/master') # we are not on a fork and on master
         env:
@@ -109,6 +116,9 @@ jobs:
         shell: bash
         run: |
           build_status=$([ '${{ steps.build-and-install.outcome }}' == 'success' ] && \
+                         echo 'true' || echo 'false')
+
+          test_status=$([ '${{ steps.unit-tests.outcome }}' == 'success' ] && \
                          echo 'true' || echo 'false')
 
           binary_status=$([ '${{ steps.create-artifact.outcome }}' == 'success' ] && \
@@ -125,6 +135,7 @@ jobs:
            \"url\":\"https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}\",\
            \"os\":\"$os\",\
            \"build\":$build_status,\
+           \"tests\":$test_status,\
            \"binary\":$binary_status}"\
            https://sofa-framework.org:5000/api/v1/plugins
 
