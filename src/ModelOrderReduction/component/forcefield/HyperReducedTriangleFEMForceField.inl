@@ -103,8 +103,10 @@ void HyperReducedTriangleFEMForceField<DataTypes>::hyperReducedAccumulateForceLa
     unsigned int elementIndex(0);
     if (d_performECSW.getValue())
     {
-        for( elementIndex = 0 ; elementIndex<m_RIDsize ;++elementIndex)
+        for(unsigned int numElem = 0 ; numElem<m_RIDsize ;++numElem)
         {
+            elementIndex = reducedIntegrationDomain(numElem);
+
             // triangle vertex indices
             const Index a = (*_indexedElements)[elementIndex][0];
             const Index b = (*_indexedElements)[elementIndex][1];
