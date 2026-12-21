@@ -1,0 +1,16 @@
+newmtl blue
+Ka 0.01 0.05 0.16
+Kd 0.05 0.25 0.8
+Ks 0.3 0.3 0.3
+Ns 40
+d 1
+illum 2
+
+newmtl white
+Ka 0.19 0.19 0.19
+Kd 0.95 0.95 0.95
+Ks 0.3 0.3 0.3
+Ns 40
+d 1
+illum 2
+
