@@ -130,7 +130,7 @@ void HyperReducedRestShapeSpringsForceField<DataTypes>::bwdInit()
         matS.resize(state->getMatrixSize(),state->getMatrixSize());
     }
     lastUpdatedStep = -1.0;
-    this->initMOR(d_points.getValue().size(),notMuted());
+    this->initMOR(m_indices.size(),notMuted());
 }
 
 template<class DataTypes>
