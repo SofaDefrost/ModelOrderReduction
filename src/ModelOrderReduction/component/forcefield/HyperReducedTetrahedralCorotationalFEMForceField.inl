@@ -37,7 +37,7 @@ void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::init()
 {
 
     TetrahedralCorotationalFEMForceField<DataTypes>::init();
-    this->initMOR(_topology->getNbTetrahedra(),notMuted());
+    this->initMOR(this->l_topology->getNbTetrahedra(),notMuted());
 
 }
 
@@ -52,7 +52,7 @@ void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::addForce(const
     {
     case SMALL :
     {
-        for(unsigned int i = 0 ; i<_topology->getNbTetrahedra(); ++i)
+        for(unsigned int i = 0 ; i<this->l_topology->getNbTetrahedra(); ++i)
         {
             accumulateForceSmall( f, p, i );
         }
@@ -69,7 +69,7 @@ void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::addForce(const
         }
         else
         {
-            for(unsigned int i = 0 ; i<_topology->getNbTetrahedra(); ++i)
+            for(unsigned int i = 0 ; i<this->l_topology->getNbTetrahedra(); ++i)
             {
                 accumulateForceLarge( f, p, i );
             }
@@ -80,14 +80,14 @@ void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::addForce(const
     }
     case POLAR :
     {
-        for(unsigned int i = 0 ; i<_topology->getNbTetrahedra(); ++i)
+        for(unsigned int i = 0 ; i<this->l_topology->getNbTetrahedra(); ++i)
         {
             accumulateForcePolar( f, p, i );
         }
         break;
     }
     }
-    this->saveGieFile(_topology->getNbTetrahedra());
+    this->saveGieFile(this->l_topology->getNbTetrahedra());
     d_f.endEdit();
 }
 
@@ -103,9 +103,9 @@ void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::addDForce(cons
     {
     case SMALL :
     {
-        for(unsigned int i = 0 ; i<_topology->getNbTetrahedra(); ++i)
+        for(unsigned int i = 0 ; i<this->l_topology->getNbTetrahedra(); ++i)
         {
-            const core::topology::BaseMeshTopology::Tetrahedron t=_topology->getTetrahedron(i);
+            const core::topology::BaseMeshTopology::Tetrahedron t=this->l_topology->getTetrahedron(i);
             Index a = t[0];
             Index b = t[1];
             Index c = t[2];
@@ -119,9 +119,9 @@ void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::addDForce(cons
     {
         if (!d_performECSW.getValue())
         {
-            for(unsigned int i = 0 ; i<_topology->getNbTetrahedra(); ++i)
+            for(unsigned int i = 0 ; i<this->l_topology->getNbTetrahedra(); ++i)
             {
-                const core::topology::BaseMeshTopology::Tetrahedron t=_topology->getTetrahedron(i);
+                const core::topology::BaseMeshTopology::Tetrahedron t=this->l_topology->getTetrahedron(i);
                 Index a = t[0];
                 Index b = t[1];
                 Index c = t[2];
@@ -134,7 +134,7 @@ void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::addDForce(cons
         {
             for(unsigned int i = 0 ; i<m_RIDsize ;++i)
             {
-                const core::topology::BaseMeshTopology::Tetrahedron t=_topology->getTetrahedron(reducedIntegrationDomain(i));
+                const core::topology::BaseMeshTopology::Tetrahedron t=this->l_topology->getTetrahedron(reducedIntegrationDomain(i));
                 Index a = t[0];
                 Index b = t[1];
                 Index c = t[2];
@@ -148,9 +148,9 @@ void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::addDForce(cons
     }
     case POLAR :
     {
-        for(unsigned int i = 0 ; i<_topology->getNbTetrahedra(); ++i)
+        for(unsigned int i = 0 ; i<this->l_topology->getNbTetrahedra(); ++i)
         {
-            const core::topology::BaseMeshTopology::Tetrahedron t=_topology->getTetrahedron(i);
+            const core::topology::BaseMeshTopology::Tetrahedron t=this->l_topology->getTetrahedron(i);
             Index a = t[0];
             Index b = t[1];
             Index c = t[2];
@@ -174,7 +174,7 @@ template<class DataTypes>
 void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::accumulateForceSmall( Vector& f, const Vector & p,Index elementIndex )
 {
 
-    const core::topology::BaseMeshTopology::Tetrahedron t=_topology->getTetrahedron(elementIndex);
+    const core::topology::BaseMeshTopology::Tetrahedron t=this->l_topology->getTetrahedron(elementIndex);
     const VecCoord& X0=this->mstate->read(core::vec_id::read_access::restPosition)->getValue();
 
 
@@ -308,7 +308,7 @@ void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::applyStiffness
 template<class DataTypes>
 void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::accumulateForceLarge( Vector& f, const Vector & p, Index elementIndex )
 {
-    const core::topology::BaseMeshTopology::Tetrahedron t=_topology->getTetrahedron(elementIndex);
+    const core::topology::BaseMeshTopology::Tetrahedron t=this->l_topology->getTetrahedron(elementIndex);
 
     type::vector<typename TetrahedralCorotationalFEMForceField<DataTypes>::TetrahedronInformation>& tetrahedronInf = *(this->d_tetrahedronInfo.beginEdit());
 
@@ -503,7 +503,7 @@ void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::applyStiffness
 template<class DataTypes>
 void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::accumulateForcePolar( Vector& f, const Vector & p, Index elementIndex )
 {
-    const core::topology::BaseMeshTopology::Tetrahedron t=_topology->getTetrahedron(elementIndex);
+    const core::topology::BaseMeshTopology::Tetrahedron t=this->l_topology->getTetrahedron(elementIndex);
 
     Transformation A;
     A[0] = p[t[1]]-p[t[0]];
@@ -631,7 +631,7 @@ void HyperReducedTetrahedralCorotationalFEMForceField<DataTypes>::draw(const cor
     std::vector< type::Vec3 > points[4];
     for(unsigned int i = 0 ; i<m_RIDsize ;++i)
     {
-        const core::topology::BaseMeshTopology::Tetrahedron t=_topology->getTetrahedron(reducedIntegrationDomain(i));
+        const core::topology::BaseMeshTopology::Tetrahedron t=this->l_topology->getTetrahedron(reducedIntegrationDomain(i));
 
         Index a = t[0];
         Index b = t[1];
@@ -684,12 +684,12 @@ buildStiffnessMatrix(core::behavior::StiffnessMatrix* matrix)
     sofa::type::Mat<3, 3, Real> localMatrix(type::NOINIT);
 
     const type::vector<typename TetrahedralCorotationalFEMForceField<DataTypes>::TetrahedronInformation>& tetrahedronInf = this->d_tetrahedronInfo.getValue();
-    const sofa::core::topology::BaseMeshTopology::SeqTetrahedra& tetrahedra = _topology->getTetrahedra();
+    const sofa::core::topology::BaseMeshTopology::SeqTetrahedra& tetrahedra = this->l_topology->getTetrahedra();
 
     unsigned int nbElementsConsidered;
 
     if (!d_performECSW.getValue())
-        nbElementsConsidered = _topology->getNbTetrahedra();
+        nbElementsConsidered = this->l_topology->getNbTetrahedra();
     else
         nbElementsConsidered = m_RIDsize;
 

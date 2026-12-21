@@ -84,7 +84,6 @@ protected:
 
     using TetrahedralCorotationalFEMForceField<DataTypes>::m_potentialEnergy;
 
-    using TetrahedralCorotationalFEMForceField<DataTypes>::_topology;
 
 public:
     // Reduced Order Variables
