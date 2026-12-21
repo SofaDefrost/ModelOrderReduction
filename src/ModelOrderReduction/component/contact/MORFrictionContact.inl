@@ -94,7 +94,9 @@ void MORFrictionContact<TCollisionModel1,TCollisionModel2,ResponseDataTypes>::ac
             mmodel2 = mapper2.createMapping(this->getName().c_str());
         }
 
-        m_constraint = sofa::core::objectmodel::New<sofa::component::constraint::lagrangian::model::MORUnilateralInteractionConstraint<defaulttype::Vec3Types> >(mmodel1, mmodel2, d_lambdaModesPath.getValue(), d_lambdaModesCoeffsPath.getValue());
+        // The modes belong to the collision model asking for this response. If both do, or none, to the second one
+        const bool isFirstObjectReduced = !model1->getContactResponse().empty() && model2->getContactResponse().empty();
+        m_constraint = sofa::core::objectmodel::New<sofa::component::constraint::lagrangian::model::MORUnilateralInteractionConstraint<defaulttype::Vec3Types> >(mmodel1, mmodel2, d_lambdaModesPath.getValue(), d_lambdaModesCoeffsPath.getValue(), isFirstObjectReduced);
         m_constraint->setName( this->getName() );
         this->setInteractionTags(mmodel1, mmodel2);
         m_constraint->setCustomTolerance( this->d_tol.getValue() );

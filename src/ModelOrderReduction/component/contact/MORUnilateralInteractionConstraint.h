@@ -29,32 +29,22 @@
 #include <map>
 #include <deque>
 #include <sofa/component/constraint/lagrangian/model/UnilateralLagrangianConstraint.h>
-#include <Eigen/Sparse>
+#include <Eigen/Dense>
 
 namespace sofa::component::constraint::lagrangian::model
 {
-class MORUnilateralConstraintResolution : public UnilateralConstraintResolution
-{
-public:
-
-    MORUnilateralConstraintResolution() : UnilateralConstraintResolution()
-    {
-//        Load lambdaModes
-    }
-
-//    void resolution(int line, double** w, double* d, double* force, double *dfree) override
-//    {
-//        SOFA_UNUSED(dfree);
-//        force[line] -= d[line] / w[line][line];
-//        if(force[line] < 0)
-//            force[line] = 0.0;
-//    }
-};
-
-// A little experiment on how to best save the forces for the hot start.
-//  TODO : save as a map (index of the contact <-> force)
-
-
+/**
+ * Contacts whose forces are combinations of a few modes: there is one unilateral constraint per mode, instead of one per
+ * contact.
+ *
+ * The modes are defined on the points of one of the two objects. They must be nonnegative, so that the contact forces
+ * only push the objects apart. With friction, the friction cones of the contacts are respected if the coefficients of a
+ * mode are the same for the normal and the tangential directions of a point.
+ *
+ * lambdaModesPath: matrix with one column per mode
+ * lambdaModesCoeffsPath: for each point, the row of its coefficients in the matrix of the modes, or -1 if there is never
+ * a force on this point. With friction, there are three entries per point: for the normal, and the two tangents.
+ */
 template<class DataTypes>
 class MORUnilateralInteractionConstraint : public UnilateralLagrangianConstraint<DataTypes>
 {
@@ -85,11 +75,13 @@ public:
     typedef core::objectmodel::Data<MatrixDeriv>    DataMatrixDeriv;
 
     typedef typename core::behavior::PairInteractionConstraint<DataTypes> Inherit;
+    typedef UnilateralLagrangianConstraint<DataTypes> Inherit1;
 
     std::string m_lambdaModesPath;
     std::string m_lambdaModesCoeffsPath;
     Eigen::MatrixXd lambdaModes;
     Eigen::MatrixXi contactIndices;
+    /// Modes acting on the current contacts
     sofa::type::vector<unsigned int> reducedContacts;
 
 
@@ -101,29 +93,37 @@ protected:
 
     using UnilateralLagrangianConstraint<DataTypes>::contactsStatus;
 
-//    /// Computes constraint violation
-//    in position and stores it into resolution global vector
-//    ///
-//    /// @param v Global resolution vector
-    virtual void getPositionViolation(linearalgebra::BaseVector *v) override;
+    /// True if the modes are defined on the points of the first object, false for the second one
+    bool m_isFirstObjectReduced;
+    unsigned int m_firstConstraintId { 0 };
+    /// Coefficients of the modes (columns) on the current contacts: 1 row per contact, or 3 with friction
+    Eigen::MatrixXd m_contactModes;
+
+    unsigned int getNbLinesPerContact() const;
+
+    /// Compute m_contactModes and reducedContacts from the current contacts
+    void computeContactModes();
+
+    template<class ComputeViolation>
+    void projectViolation(linearalgebra::BaseVector* v, const ComputeViolation& computeViolation);
+
+    void getPositionViolation(linearalgebra::BaseVector *v) override;
+    void getVelocityViolation(linearalgebra::BaseVector *v) override;
 
 public:
 
     using UnilateralLagrangianConstraint<DataTypes>::constraintId;
 protected:
-    MORUnilateralInteractionConstraint(MechanicalState* object1=nullptr, MechanicalState* object2=nullptr, std::string lambdaModesPath="",std::string lambdaModesCoeffsPath="");
+    MORUnilateralInteractionConstraint(MechanicalState* object1=nullptr, MechanicalState* object2=nullptr, std::string lambdaModesPath="",std::string lambdaModesCoeffsPath="", bool isFirstObjectReduced=false);
     ~MORUnilateralInteractionConstraint();
 
 public:
     void buildConstraintMatrix(const core::ConstraintParams* cParams, DataMatrixDeriv &c1, DataMatrixDeriv &c2, unsigned int &cIndex
             , const DataVecCoord &x1, const DataVecCoord &x2) override;
 
-//    void getConstraintInfo(const core::ConstraintParams* cParams, VecConstraintBlockInfo& blocks, VecPersistentID& ids, VecConstCoord& positions, VecConstDeriv& directions, VecConstArea& areas) override;
+    void getConstraintInfo(const core::ConstraintParams* cParams, VecConstraintBlockInfo& blocks, VecPersistentID& ids) override;
 
-    virtual void getConstraintResolution(const core::ConstraintParams *,std::vector<core::behavior::ConstraintResolution*>& resTab, unsigned int& offset) override;
-//    bool isActive() const override;
-
-//    void draw(const core::visual::VisualParams* vparams) override;
+    void getConstraintResolution(const core::ConstraintParams *,std::vector<core::behavior::ConstraintResolution*>& resTab, unsigned int& offset) override;
 };
 
 

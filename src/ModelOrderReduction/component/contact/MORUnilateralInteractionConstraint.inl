@@ -25,9 +25,11 @@
 #include "MORUnilateralInteractionConstraint.h"
 #include <sofa/component/constraint/lagrangian/model/UnilateralLagrangianConstraint.inl>
 #include <sofa/core/visual/VisualParams.h>
+#include <cmath>
 #include <sofa/type/Vec.h>
 #include <sofa/type/RGBAColor.h>
 #include <sofa/linearalgebra/BaseVector.h>
+#include <sofa/linearalgebra/FullVector.h>
 #include "../loader/MatrixLoader.h"
 #include "../loader/MatrixLoader.inl"
 
@@ -35,20 +37,21 @@ namespace sofa::component::constraint::lagrangian::model
 {
 using sofa::component::loader::MatrixLoader;
 template<class DataTypes>
-MORUnilateralInteractionConstraint<DataTypes>::MORUnilateralInteractionConstraint(MechanicalState* object1, MechanicalState* object2, std::string lambdaModesPath, std::string lambdaModesCoeffsPath)
+MORUnilateralInteractionConstraint<DataTypes>::MORUnilateralInteractionConstraint(MechanicalState* object1, MechanicalState* object2, std::string lambdaModesPath, std::string lambdaModesCoeffsPath, bool isFirstObjectReduced)
     : UnilateralLagrangianConstraint<DataTypes>(object1,object2)
+    , m_lambdaModesPath(lambdaModesPath)
+    , m_lambdaModesCoeffsPath(lambdaModesCoeffsPath)
+    , m_isFirstObjectReduced(isFirstObjectReduced)
 {
-    m_lambdaModesPath = lambdaModesPath;
-    m_lambdaModesCoeffsPath = lambdaModesCoeffsPath;
-    MatrixLoader<Eigen::MatrixXd>* matLoaderModes = new MatrixLoader<Eigen::MatrixXd>();
-    matLoaderModes->setFileName(m_lambdaModesPath);
-    matLoaderModes->load();
-    matLoaderModes->getMatrix(lambdaModes);
+    MatrixLoader<Eigen::MatrixXd> modesLoader;
+    modesLoader.setFileName(m_lambdaModesPath);
+    modesLoader.load();
+    modesLoader.getMatrix(lambdaModes);
 
-    auto* matLoader = new MatrixLoader<Eigen::MatrixXi>();
-    matLoader->setFileName(m_lambdaModesCoeffsPath);
-    matLoader->load();
-    matLoader->getMatrix(contactIndices);
+    MatrixLoader<Eigen::MatrixXi> indicesLoader;
+    indicesLoader.setFileName(m_lambdaModesCoeffsPath);
+    indicesLoader.load();
+    indicesLoader.getMatrix(contactIndices);
 }
 
 template<class DataTypes>
@@ -56,248 +59,205 @@ MORUnilateralInteractionConstraint<DataTypes>::~MORUnilateralInteractionConstrai
 {}
 
 template<class DataTypes>
-void MORUnilateralInteractionConstraint<DataTypes>::buildConstraintMatrix(const core::ConstraintParams *, DataMatrixDeriv &c1_d, DataMatrixDeriv &c2_d, unsigned int &contactId
-        , const DataVecCoord &, const DataVecCoord &)
+unsigned int MORUnilateralInteractionConstraint<DataTypes>::getNbLinesPerContact() const
+{
+    return !contacts.empty() && contacts[0].parameters.hasTangentialComponent() ? 3 : 1;
+}
+
+template<class DataTypes>
+void MORUnilateralInteractionConstraint<DataTypes>::computeContactModes()
+{
+    const auto nbLines = getNbLinesPerContact();
+    const auto reducedPoint = [this](const auto& c) { return m_isFirstObjectReduced ? c.m1 : c.m2; };
+
+    // The force of a point is shared between its contacts
+    std::map<int, unsigned int> nbContactsOfPoint;
+    for (const auto& c : contacts)
+    {
+        ++nbContactsOfPoint[reducedPoint(c)];
+    }
+
+    m_contactModes.setZero(nbLines * contacts.size(), lambdaModes.cols());
+    for (std::size_t i = 0; i < contacts.size(); ++i)
+    {
+        const int point = reducedPoint(contacts[i]);
+        for (unsigned int line = 0; line < nbLines; ++line)
+        {
+            const Eigen::Index entry = nbLines * point + line;
+            const int row = entry < contactIndices.rows() ? contactIndices(entry, 0) : -1;
+            if (row >= 0 && row < lambdaModes.rows())
+            {
+                m_contactModes.row(nbLines * i + line) = lambdaModes.row(row) / nbContactsOfPoint[point];
+            }
+        }
+    }
+
+    // A mode without any normal force on the current contacts is not a constraint. If the forces are negligible compared
+    // to the ones of the complete mode, the constraint would be singular
+    reducedContacts.clear();
+    for (Eigen::Index mode = 0; mode < m_contactModes.cols(); ++mode)
+    {
+        const double threshold = 1e-8 * lambdaModes.col(mode).cwiseAbs().maxCoeff();
+        for (std::size_t i = 0; i < contacts.size(); ++i)
+        {
+            if (std::abs(m_contactModes(nbLines * i, mode)) > threshold)
+            {
+                reducedContacts.push_back(static_cast<unsigned int>(mode));
+                break;
+            }
+        }
+    }
+}
+
+template<class DataTypes>
+void MORUnilateralInteractionConstraint<DataTypes>::buildConstraintMatrix(const core::ConstraintParams* cParams, DataMatrixDeriv &c1_d, DataMatrixDeriv &c2_d, unsigned int &contactId
+        , const DataVecCoord &x1, const DataVecCoord &x2)
 {
     assert(this->mstate1);
     assert(this->mstate2);
-    double myMuForAllContacts {};
-    reducedContacts.resize(0);
+
     if (this->mstate1 == this->mstate2)
     {
-        MatrixDeriv& c1 = *c1_d.beginEdit();
-        for (unsigned int i = 0; i < contacts.size(); i++)
-        {
-            auto& c = contacts[i];
-
-            c.id = contactId++;
-            MatrixDerivRowIterator c1_it = c1.writeLine(c.id);
-
-            c1_it.addCol(c.m1, -c.norm);
-            c1_it.addCol(c.m2, c.norm);
-
-            if (c.parameters.hasTangentialComponent())
-            {
-                c1_it = c1.writeLine(c.id + 1);
-                c1_it.setCol(c.m1, -c.t);
-                c1_it.setCol(c.m2, c.t);
-
-                c1_it = c1.writeLine(c.id + 2);
-                c1_it.setCol(c.m1, -c.s);
-                c1_it.setCol(c.m2, c.s);
-
-                contactId += 2;
-            }
-        }
-
-        c1_d.endEdit();
+        // The self-collisions are not reduced
+        Inherit1::buildConstraintMatrix(cParams, c1_d, c2_d, contactId, x1, x2);
+        return;
     }
-    else
+
+    computeContactModes();
+    m_firstConstraintId = contactId;
+
+    helper::WriteAccessor<DataMatrixDeriv> c1 = c1_d;
+    helper::WriteAccessor<DataMatrixDeriv> c2 = c2_d;
+    const auto nbLines = getNbLinesPerContact();
+
+    for (const auto mode : reducedContacts)
     {
-        MatrixDeriv& c1 = *c1_d.beginEdit();
-        MatrixDeriv& c2 = *c2_d.beginEdit();
-        unsigned int line = 0;
-        bool somethingAdded;
-
-        for (unsigned int numMode=0; numMode < lambdaModes.cols(); numMode++)
+        for (unsigned int line = 0; line < nbLines; ++line)
         {
-            somethingAdded = false;
-            MatrixDerivRowIterator c1_it = c1.writeLine(line);
-            MatrixDerivRowIterator c2_it = c2.writeLine(line);
-
-            for (unsigned int i = 0; i < contacts.size(); i++)
+            MatrixDerivRowIterator c1_it = c1->writeLine(contactId);
+            MatrixDerivRowIterator c2_it = c2->writeLine(contactId);
+            for (std::size_t i = 0; i < contacts.size(); ++i)
             {
-                auto& c = contacts[i];
-                myMuForAllContacts = c.parameters.mu;
-                c.id = i;
-                if (!c.parameters.hasTangentialComponent())
-                    if (contactIndices(c.m2) != -1 && lambdaModes(contactIndices(c.m2),numMode)!=0.0){
-                        c1_it.addCol(c.m1, -lambdaModes(contactIndices(c.m2),numMode)*c.norm);
-                        c2_it.addCol(c.m2, lambdaModes(contactIndices(c.m2),numMode)*c.norm);
-                        somethingAdded = true;
-                    }
-
-                if (c.parameters.hasTangentialComponent())
+                const Real coefficient = m_contactModes(nbLines * i + line, mode);
+                if (coefficient != 0)
                 {
-                    if (contactIndices(3*c.m2) != -1 && lambdaModes(contactIndices(3*c.m2),numMode)!=0.0){
-                        c1_it.addCol(c.m1, -lambdaModes(contactIndices(3*c.m2),numMode)*c.norm);
-                        c2_it.addCol(c.m2, lambdaModes(contactIndices(3*c.m2),numMode)*c.norm);
-                        somethingAdded = true;
-
-                        MatrixDerivRowIterator c1_it_1 = c1.writeLine(line+1);
-
-                        //                    c1_it = c1.writeLine(c.id + 1);
-                        c1_it_1.addCol(c.m1, -lambdaModes(contactIndices(3*c.m2+1),numMode)*c.t);
-
-                        MatrixDerivRowIterator c1_it_2 = c1.writeLine(line+2);
-                        //                    c1_it = c1.writeLine(c.id + 2);
-                        c1_it_2.addCol(c.m1, -lambdaModes(contactIndices(3*c.m2+2),numMode)*c.s);
-
-                        MatrixDerivRowIterator c2_it_1 = c2.writeLine(line+1);
-                        //                    c2_it = c2.writeLine(c.id + 1);
-                        c2_it_1.addCol(c.m2, lambdaModes(contactIndices(3*c.m2+1),numMode)*c.t);
-
-                        MatrixDerivRowIterator c2_it_2 = c2.writeLine(line+2);
-                        //                    c2_it = c2.writeLine(c.id + 2);
-                        c2_it_2.addCol(c.m2,lambdaModes(contactIndices(3*c.m2+2),numMode)*c.s);
-                    }
+                    const auto& c = contacts[i];
+                    const Deriv& direction = line == 0 ? c.norm : (line == 1 ? c.t : c.s);
+                    c1_it.addCol(c.m1, -direction * coefficient);
+                    c2_it.addCol(c.m2, direction * coefficient);
                 }
-
-
             }
-            if (somethingAdded){
-                if (myMuForAllContacts == 0.0)
-                {
-                    reducedContacts.resize(line+1);
-                    reducedContacts[line] = numMode;
-                    line++;
-                }
-                else
-                {
-                    reducedContacts.resize(line+3);
-                    reducedContacts[line] = numMode;
-                    reducedContacts[line+1] = numMode;
-                    reducedContacts[line+2] = numMode;
-                    line = line + 3;
-                }
-
-            }
-
-
+            ++contactId;
         }
-        contactId += line;
-
-        c1_d.endEdit();
-        c2_d.endEdit();
     }
-//    if (myMuForAllContacts == 0.0)
-//        contactId = contactId - 1;
-//    else
-//       contactId = contactId - 3;
 }
 
+template<class DataTypes>
+template<class ComputeViolation>
+void MORUnilateralInteractionConstraint<DataTypes>::projectViolation(linearalgebra::BaseVector* v, const ComputeViolation& computeViolation)
+{
+    // The violation of all the contacts is computed in a local vector...
+    const auto nbLines = getNbLinesPerContact();
+    for (std::size_t i = 0; i < contacts.size(); ++i)
+    {
+        contacts[i].id = static_cast<unsigned int>(nbLines * i);
+    }
+    linearalgebra::FullVector<SReal> violation(static_cast<sofa::SignedIndex>(nbLines * contacts.size()));
+    computeViolation(&violation);
+
+    // ... then projected on the modes
+    for (std::size_t k = 0; k < reducedContacts.size(); ++k)
+    {
+        for (unsigned int line = 0; line < nbLines; ++line)
+        {
+            SReal projected = 0;
+            for (std::size_t i = 0; i < contacts.size(); ++i)
+            {
+                const auto row = static_cast<sofa::SignedIndex>(nbLines * i + line);
+                projected += m_contactModes(row, reducedContacts[k]) * violation[row];
+            }
+            v->set(static_cast<sofa::SignedIndex>(m_firstConstraintId + nbLines * k + line), projected);
+        }
+    }
+}
 
 template<class DataTypes>
 void MORUnilateralInteractionConstraint<DataTypes>::getPositionViolation(linearalgebra::BaseVector *v)
 {
-    const VecCoord &PfreeVec = this->getMState2()->read(core::vec_id::read_access::freePosition)->getValue();
-    const VecCoord &QfreeVec = this->getMState1()->read(core::vec_id::read_access::freePosition)->getValue();
-    Real dfree = (Real)0.0;
-    Real dfree_t = (Real)0.0;
-    Real dfree_s = (Real)0.0;
-
-    const unsigned int cSize = contacts.size();
-    Eigen::MatrixXd dfreeRed;
-    dfreeRed.resize(v->size(),1);
-    dfreeRed.setZero(v->size(),1);
-    for (unsigned int i = 0; i < cSize; i++)
+    if (this->mstate1 == this->mstate2)
     {
-        const auto c = contacts[i];
-
-        // Compute dfree, dfree_t and d_free_s
-
-        const Coord &Pfree =  PfreeVec[c.m2];
-        const Coord &Qfree =  QfreeVec[c.m1];
-
-        const Coord PPfree = Pfree - c.P;
-        const Coord QQfree = Qfree - c.Q;
-
-        const Real ref_dist = PPfree.norm() + QQfree.norm();
-
-        dfree = dot(Pfree - Qfree, c.norm) - c.contactDistance;
-        const Real delta = dot(c.P - c.Q, c.norm) - c.contactDistance;
-
-        if ((helper::rabs(delta) < 0.00001 * ref_dist) && (helper::rabs(dfree) < 0.00001 * ref_dist))
-        {
-            dfree_t = dot(PPfree, c.t) - dot(QQfree, c.t);
-            dfree_s = dot(PPfree, c.s) - dot(QQfree, c.s);
-        }
-        else if (helper::rabs(delta - dfree) > 0.001 * delta)
-        {
-            const Real dt = delta / (delta - dfree);
-
-            if (dt > 0.0 && dt < 1.0)
-            {
-                const Coord Pt		= c.P * (1 - dt) + Pfree * dt;
-                const Coord Qt		= c.Q * (1 - dt) + Qfree * dt;
-                const Coord PtPfree = Pfree - Pt;
-                const Coord QtQfree = Qfree - Qt;
-
-                dfree_t = dot(PtPfree, c.t) - dot(QtQfree, c.t);
-                dfree_s = dot(PtPfree, c.s) - dot(QtQfree, c.s);
-            }
-            else if (dfree < 0.0)
-            {
-                dfree_t = dot(PPfree, c.t) - dot(QQfree, c.t);
-                dfree_s = dot(PPfree, c.s) - dot(QQfree, c.s);
-            }
-            else
-            {
-                dfree_t = 0;
-                dfree_s = 0;
-            }
-        }
-        else
-        {
-            dfree_t = dot(PPfree, c.t) - dot(QQfree, c.t);
-            dfree_s = dot(PPfree, c.s) - dot(QQfree, c.s);
-        }
-
-        // Sets dfree in global violation vector
-        if (!c.parameters.hasTangentialComponent()){
-
-            for (size_t k=0;k<reducedContacts.size();k++){
-                if (contactIndices(c.m2) != -1)
-                    dfreeRed(k) += dfree*lambdaModes(contactIndices(c.m2),reducedContacts[k]);
-            }
-        }
-        else
-        {
-            for (size_t k=0;k<reducedContacts.size()/3;k++){
-                if (contactIndices(3*c.m2) != -1){
-                    dfreeRed(3*k) += dfree*lambdaModes(contactIndices(3*c.m2),reducedContacts[3*k]);
-                    dfreeRed(3*k+1) += dfree_t*lambdaModes(contactIndices(3*c.m2+1),reducedContacts[3*k]);
-                    dfreeRed(3*k+2) += dfree_s*lambdaModes(contactIndices(3*c.m2+2),reducedContacts[3*k]);
-
-                }
-            }
-        }
-
-
-
-        c.dfree = dfree; // PJ : For isActive() method. Don't know if it's still usefull.
+        Inherit1::getPositionViolation(v);
+        return;
     }
-    for (size_t k=0;k<reducedContacts.size();k++){
-        v->set(k, dfreeRed(k));
-    }
-
+    projectViolation(v, [this](linearalgebra::BaseVector* violation) { Inherit1::getPositionViolation(violation); });
 }
 
 template<class DataTypes>
-void MORUnilateralInteractionConstraint<DataTypes>::getConstraintResolution(const core::ConstraintParams *, std::vector<core::behavior::ConstraintResolution*>& resTab, unsigned int& offset)
+void MORUnilateralInteractionConstraint<DataTypes>::getVelocityViolation(linearalgebra::BaseVector *v)
 {
-    if(contactsStatus)
+    if (this->mstate1 == this->mstate2)
     {
-        delete[] contactsStatus;
-        contactsStatus = NULL;
+        Inherit1::getVelocityViolation(v);
+        return;
+    }
+    projectViolation(v, [this](linearalgebra::BaseVector* violation) { Inherit1::getVelocityViolation(violation); });
+}
+
+template<class DataTypes>
+void MORUnilateralInteractionConstraint<DataTypes>::getConstraintInfo(const core::ConstraintParams* cParams, VecConstraintBlockInfo& blocks, VecPersistentID& ids)
+{
+    if (this->mstate1 == this->mstate2)
+    {
+        Inherit1::getConstraintInfo(cParams, blocks, ids);
+        return;
+    }
+    if (reducedContacts.empty())
+    {
+        return;
     }
 
-    if (contacts.size() > 0)
+    ConstraintBlockInfo info;
+    info.parent = this;
+    info.const0 = m_firstConstraintId;
+    info.nbLines = getNbLinesPerContact();
+    info.hasId = true;
+    info.offsetId = static_cast<int>(ids.size());
+    info.nbGroups = static_cast<int>(reducedContacts.size());
+    for (const auto mode : reducedContacts)
     {
-        contactsStatus = new bool[reducedContacts.size()];
-        memset(contactsStatus, 0, sizeof(bool)*reducedContacts.size());
+        // Negative if the constraint is new, hence never null
+        const auto id = static_cast<PersistentID>(mode) + 1;
+        ids.push_back(yetIntegrated ? id : -id);
+    }
+    yetIntegrated = true;
+    blocks.push_back(info);
+}
+
+template<class DataTypes>
+void MORUnilateralInteractionConstraint<DataTypes>::getConstraintResolution(const core::ConstraintParams* cParams, std::vector<core::behavior::ConstraintResolution*>& resTab, unsigned int& offset)
+{
+    if (this->mstate1 == this->mstate2)
+    {
+        Inherit1::getConstraintResolution(cParams, resTab, offset);
+        return;
     }
 
-    for(unsigned int i=0; i<reducedContacts.size(); i++)
+    delete[] contactsStatus;
+    contactsStatus = nullptr;
+    if (reducedContacts.empty())
     {
-        auto& c = contacts[0];
-        if(c.parameters.hasTangentialComponent())
+        return;
+    }
+    contactsStatus = new bool[reducedContacts.size()]();
+
+    const auto& parameters = contacts[0].parameters;
+    for (std::size_t k = 0; k < reducedContacts.size(); ++k)
+    {
+        if (parameters.hasTangentialComponent())
         {
-            i = i+2;
-            UnilateralConstraintResolutionWithFriction* ucrwf = new UnilateralConstraintResolutionWithFriction(c.parameters.mu, nullptr, &contactsStatus[i]);
-            ucrwf->setTolerance(customTolerance);
-            resTab[offset] = ucrwf;
-            // TODO : cette méthode de stockage des forces peu mal fonctionner avec 2 threads quand on utilise l'haptique
+            auto* resolution = new UnilateralConstraintResolutionWithFriction(parameters.mu, nullptr, &contactsStatus[k]);
+            resolution->setTolerance(customTolerance);
+            resTab[offset] = resolution;
             offset += 3;
         }
         else
