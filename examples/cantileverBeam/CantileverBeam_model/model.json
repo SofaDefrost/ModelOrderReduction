@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "space": {
+  "type": "linear"
+ },
+ "hyper_reduction": {
+  "type": "reduced_stiffness",
+  "force_fields": [
+   "fem"
+  ]
+ }
+}
