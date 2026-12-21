@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "space": {
+  "type": "linear"
+ },
+ "hyper_reduction": {
+  "type": "weighted_elements",
+  "force_fields": [
+   "fem",
+   "actuatorSpring"
+  ]
+ }
+}
