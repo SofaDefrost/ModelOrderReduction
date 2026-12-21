@@ -28,6 +28,11 @@ HyperReducedHelper::HyperReducedHelper()
 , d_performECSW(initData(&d_performECSW,false,"performECSW","Use the reduced model with the ECSW method"))
 , d_RIDPath(initData(&d_RIDPath,std::string("reducedIntegrationDomain.txt"),"RIDPath","Path to the Reduced Integration domain when performing the ECSW method"))
 , d_weightsPath(initData(&d_weightsPath,std::string("weights.txt"),"weightsPath","Path to the weights when performing the ECSW method"))
+, d_elementIndices(initData(&d_elementIndices, "elementIndices", "Indices of the elements to compute. If set, the ECSW method is performed with these elements and elementWeights, instead of the files RIDPath and weightsPath"))
+, d_elementWeights(initData(&d_elementWeights, "elementWeights", "Weight of each element of elementIndices"))
+, d_recordElementForces(initData(&d_recordElementForces, false, "recordElementForces", "Compute elementForces and elementNodes, for the training of a hyper-reduction"))
+, d_elementForces(initData(&d_elementForces, "elementForces", "Output if recordElementForces: forces of each element on each of its nodes, as of the last computation of the forces"))
+, d_elementNodes(initData(&d_elementNodes, "elementNodes", "Output if recordElementForces: nodes of each element, in the order of elementForces"))
 {
     static const std::string groupName { "HyperReduction" };
     d_prepareECSW.setGroup(groupName);
@@ -38,11 +43,32 @@ HyperReducedHelper::HyperReducedHelper()
     d_performECSW.setGroup(groupName);
     d_RIDPath.setGroup(groupName);
     d_weightsPath.setGroup(groupName);
+    d_elementIndices.setGroup(groupName);
+    d_elementWeights.setGroup(groupName);
+    d_recordElementForces.setGroup(groupName);
+    d_elementForces.setGroup(groupName);
+    d_elementNodes.setGroup(groupName);
+    for (auto* output : std::initializer_list<sofa::core::objectmodel::BaseData*>{&d_elementForces, &d_elementNodes})
+    {
+        output->setReadOnly(true);
+        output->setPersistent(false);
+        output->setDisplayed(false);
+    }
 
 }
 
 void HyperReducedHelper::initMOR(unsigned nbElements, bool printLog)
 {
+    m_nbElements = nbElements;
+    m_elementForces.clear();
+    m_elementNodes.clear();
+
+    if (!d_elementIndices.getValue().empty() || !d_elementWeights.getValue().empty())
+    {
+        initSelection(nbElements);
+        return;
+    }
+
     if (d_prepareECSW.getValue())
     {
         MatrixLoader<Eigen::MatrixXd>* matLoader = new MatrixLoader<Eigen::MatrixXd>();
@@ -103,8 +129,61 @@ void HyperReducedHelper::initMOR(unsigned nbElements, bool printLog)
 
 }
 
+void HyperReducedHelper::initSelection(unsigned nbElements)
+{
+    const auto& indices = d_elementIndices.getValue();
+    const auto& elementWeights = d_elementWeights.getValue();
+    if (d_prepareECSW.getValue() || d_performECSW.getValue())
+    {
+        msg_warning() << "elementIndices is set: prepareECSW and performECSW are ignored";
+        d_prepareECSW.setValue(false);
+    }
+
+    bool valid = indices.size() == elementWeights.size();
+    std::vector<bool> selected(nbElements, false);
+    for (const auto index : indices)
+    {
+        valid = valid && index < nbElements && !selected[index];
+        if (valid)
+        {
+            selected[index] = true;
+        }
+    }
+
+    if (!valid)
+    {
+        msg_error() << "Invalid selection of elements: " << indices.size() << " indices and "
+                    << elementWeights.size() << " weights, for " << nbElements
+                    << " elements. The indices must be unique. All the elements are computed";
+        d_performECSW.setValue(false);
+        m_RIDsize = nbElements;
+        reducedIntegrationDomain.resize(nbElements);
+        for (unsigned int i = 0; i < nbElements; i++)
+        {
+            reducedIntegrationDomain(i) = i;
+        }
+        return;
+    }
+
+    d_performECSW.setValue(true);
+    m_RIDsize = static_cast<unsigned int>(indices.size());
+    reducedIntegrationDomain.resize(m_RIDsize);
+    weights = Eigen::VectorXd::Zero(nbElements);
+    for (unsigned int i = 0; i < m_RIDsize; i++)
+    {
+        reducedIntegrationDomain(i) = static_cast<int>(indices[i]);
+        weights(indices[i]) = elementWeights[i];
+    }
+}
+
 void HyperReducedHelper::saveGieFile(unsigned nbElements)
 {
+    if (d_recordElementForces.getValue())
+    {
+        d_elementForces.setValue(m_elementForces);
+        d_elementNodes.setValue(m_elementNodes);
+    }
+
     if (d_prepareECSW.getValue())
     {
         unsigned int numTest = int(this->getContext()->getTime()/this->getContext()->getDt());

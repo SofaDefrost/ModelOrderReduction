@@ -33,6 +33,7 @@
 
 #include <ModelOrderReduction/component/loader/MatrixLoader.h>
 #include <sofa/core/objectmodel/BaseContext.h>
+#include <sofa/type/vector.h>
 
 
 namespace modelorderreduction
@@ -58,6 +59,15 @@ public:
     Data<std::string> d_RIDPath;
     Data<std::string> d_weightsPath;
 
+    /// Selection of elements given directly, instead of the files RIDPath and weightsPath
+    Data<sofa::type::vector<sofa::Index>> d_elementIndices;
+    Data<sofa::type::vector<double>> d_elementWeights;
+
+    /// Output of the force of each element on each of its nodes, for the training of the hyper-reduction
+    Data<bool> d_recordElementForces;
+    Data<sofa::type::vector<double>> d_elementForces;
+    Data<sofa::type::vector<sofa::Index>> d_elementNodes;
+
     // Reduced order model variables
     Eigen::MatrixXd m_modes;
     //sofa::type::vector<sofa::type::vector<double>> Gie;
@@ -65,6 +75,11 @@ public:
     Eigen::VectorXd weights;
     Eigen::VectorXi reducedIntegrationDomain;
     unsigned int m_RIDsize;
+
+    /// Values of d_elementForces and d_elementNodes, while addForce is computing them
+    sofa::type::vector<double> m_elementForces;
+    sofa::type::vector<sofa::Index> m_elementNodes;
+    unsigned int m_nbElements { 0 };
 
     HyperReducedHelper();
 
@@ -75,6 +90,9 @@ public:
 
 
     void saveGieFile(unsigned int nbElements);
+
+private:
+    void initSelection(unsigned int nbElements);
 };
 
 
@@ -82,6 +100,27 @@ template <class DataTypes>
 void HyperReducedHelper::updateGie(const std::vector<unsigned> indexList,
     const std::vector<typename DataTypes::Deriv> contrib, const unsigned numElem)
 {
+    if (d_recordElementForces.getValue())
+    {
+        const std::size_t nbNodes = indexList.size();
+        if (m_elementNodes.size() != m_nbElements * nbNodes)
+        {
+            m_elementNodes.assign(m_nbElements * nbNodes, 0);
+            m_elementForces.assign(m_elementNodes.size() * DataTypes::deriv_total_size, 0.);
+        }
+        if (numElem < m_nbElements)
+        {
+            for (std::size_t i = 0; i < nbNodes; ++i)
+            {
+                m_elementNodes[numElem * nbNodes + i] = indexList[i];
+                for (std::size_t j = 0; j < DataTypes::deriv_total_size; ++j)
+                {
+                    m_elementForces[(numElem * nbNodes + i) * DataTypes::deriv_total_size + j] = contrib[i][j];
+                }
+            }
+        }
+    }
+
     if (d_prepareECSW.getValue())
     {
         size_t nbNodesPerElement = indexList.size();
