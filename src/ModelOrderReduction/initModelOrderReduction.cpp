@@ -41,6 +41,10 @@ namespace sofa::component::mapping
     extern void registerMORContactMapping(sofa::core::ObjectFactory* factory);
     extern void registerModelOrderReductionMapping(sofa::core::ObjectFactory* factory);
 }
+namespace sofa::component::linearsystem
+{
+    extern void registerReducedMatrixProjectionMethod(sofa::core::ObjectFactory* factory);
+}
 namespace sofa::component::constraint::lagrangian::model
 {
     extern void registerMORUnilateralInteractionConstraint(sofa::core::ObjectFactory* factory);
@@ -102,6 +106,7 @@ void registerObjects(sofa::core::ObjectFactory* factory)
     sofa::component::forcefield::registerReducedStiffnessForceField(factory);
     sofa::component::mapping::registerMORContactMapping(factory);
     sofa::component::mapping::registerModelOrderReductionMapping(factory);
+    sofa::component::linearsystem::registerReducedMatrixProjectionMethod(factory);
     sofa::component::constraint::lagrangian::model::registerMORUnilateralInteractionConstraint(factory);
     sofa::component::collision::geometry::registerMORPointCollisionModel(factory);
 }

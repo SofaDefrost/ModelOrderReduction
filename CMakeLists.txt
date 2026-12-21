@@ -10,6 +10,7 @@ find_package(Sofa.Core REQUIRED)
 sofa_find_package(Sofa.Component.Collision.Response.Contact REQUIRED)
 sofa_find_package(Sofa.Component.SolidMechanics.FEM.HyperElastic REQUIRED)
 sofa_find_package(Sofa.Component.SolidMechanics.FEM.Elastic REQUIRED)
+sofa_find_package(Sofa.Component.LinearSystem REQUIRED)
 sofa_find_package(Sofa.GL REQUIRED)
 sofa_find_package(CollisionOBBCapsule QUIET)
 if (NOT CollisionOBBCapsule_FOUND)
@@ -38,6 +39,8 @@ set(HEADER_FILES
     ${MOR_SRC}/component/forcefield/HyperReducedTriangleFEMForceField.inl
     ${MOR_SRC}/component/forcefield/ReducedStiffnessForceField.h
 
+    ${MOR_SRC}/component/linearsystem/ReducedMatrixProjectionMethod.h
+
     ${MOR_SRC}/component/loader/MatrixLoader.h
     ${MOR_SRC}/component/loader/MatrixLoader.inl
 
@@ -65,6 +68,8 @@ set(SOURCE_FILES
     ${MOR_SRC}/component/forcefield/HyperReducedTriangleFEMForceField.cpp
     ${MOR_SRC}/component/forcefield/ReducedStiffnessForceField.cpp
 
+    ${MOR_SRC}/component/linearsystem/ReducedMatrixProjectionMethod.cpp
+
     ${MOR_SRC}/component/loader/MatrixLoader.cpp
 
     ${MOR_SRC}/component/mapping/ModelOrderReductionMapping.cpp
@@ -91,6 +96,7 @@ target_link_libraries(${PROJECT_NAME}
     Sofa.Component.Collision.Response.Contact
     Sofa.Component.SolidMechanics.FEM.HyperElastic
     Sofa.Component.SolidMechanics.FEM.Elastic
+    Sofa.Component.LinearSystem
     Sofa.GL
 )
 
