@@ -28,7 +28,7 @@ def createScene(rootNode):
     rootNode.addObject('CollisionPipeline', verbose="0");
     rootNode.addObject('BruteForceBroadPhase', name="N2")
     rootNode.addObject('BVHNarrowPhase')
-    rootNode.addObject('CollisionResponse', response="FrictionContact");
+    rootNode.addObject('CollisionResponse', response="FrictionContactConstraint");
     rootNode.addObject('LocalMinDistance', name="Proximity", alarmDistance=10, contactDistance=1.5);
     rootNode.addObject('SparseLDLSolver' , name = 'preconditioner')
 

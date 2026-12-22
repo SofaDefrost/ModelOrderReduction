@@ -14,6 +14,8 @@ from reduced.reduced_sofiaLeg import Reduced_SofiaLeg
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), './controller')))
 from sofiaController import *
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../controller')))
+from sofiaLegController import SofiaLegController
 
 path = os.path.dirname(os.path.abspath(__file__))
 meshPath = path + '/mesh/'
@@ -92,7 +94,7 @@ def SofiaSixLegs(
 
     framePosition = []
     for i in range(len(legVisualPosition)):
-        framePosition += tmp[i]+axes
+        framePosition += add(tmp[i], [0, -15, 0]).tolist()+axes  # leg offset (legPosition) here: the reduced leg boxes ignore its translation
 
     legPosition =  [[0,-15,0],
                     [0,-15,0],
@@ -106,8 +108,8 @@ def SofiaSixLegs(
     # Body of the robot: rigid !
     BodyNode = sofia.addChild('rigidBody')
     BodyNode.addObject('EulerImplicitIntegrationScheme', name='odesolver', firstOrder=0);
-    BodyNode.addObject('ShewchukPCGLinearSolver', name='linearSolver',iterations=2,tolerance=1.0e-18, preconditioner="@preconditioner")
     BodyNode.addObject('SparseLDLSolver', name='preconditioner')
+    BodyNode.addObject('PCGLinearSolver', name='linearSolver',iterations=2,tolerance=1.0e-18, preconditioner="@preconditioner")
     BodyNode.addObject('MechanicalObject', template='Rigid',name='frame1', position=rigidBodyPosition) # , showObject='1', showObjectScale=15)
     BodyNode.addObject('UniformMass', showAxisSizeFactor='0.01',totalMass=0.5) #mass=rigidBodyMass) #
 
@@ -148,28 +150,33 @@ def SofiaSixLegs(
     actuators = []
     for i in range(6):
         
-        leg , myController =    addSofia(sofia,
+        leg =    addSofia(sofia,
                                         name=name+str(i),
                                         rotation=rotation,
-                                        translation=legPosition[i],
+                                        translation=[0, 0, 0],
                                         scale=scale,
                                         surfaceColor=[0.0, 0.0, 1, 0.5],
-                                        controller=actuatorArg[i],
                                         surfaceMeshFileName=surfaceMeshFileName)
 
-        leg.addObject('LinearSolverConstraintCorrection', solverName='preconditioner')
-
-        actuators.append(myController)
-
+        # with reduced legs the solver and the actuator are in other nodes than the returned leg
         if reduced:
-            leg = leg.getChildren()[0]                          
+            solverNode = sofia.getChild(name+str(i)).SofiaLeg_MOR
+            actuatorNode = sofia.getChild(name+str(i)).SofiaLeg_actuator
+        else:
+            solverNode = leg
+            actuatorNode = sofia.getChild(name+str(i)+'_actuator')
+
+        solverNode.addObject('LinearSolverConstraintCorrection', linearSolver=solverNode.preconditioner.getLinkPath())
+
+        myController = actuatorNode.addObject(SofiaLegController(actuatorNode, **actuatorArg[i]))
+        actuators.append(myController)
 
         # map on rigid
         mappedLeg=leg.addChild('mappedLeg'+str(i))
         FramesNode.addChild(mappedLeg)
-        mappedLeg.addObject('Mesh', position='@../../'+strLink0+strLink1+str(i)+strLink2+'/loader.position', tetrahedra='@../../'+strLink0+strLink1+str(i)+strLink2+'/loader.tetrahedra')
+        mappedLeg.addObject('MeshTopology', position=leg.loader.position.getLinkPath(), tetrahedra=leg.loader.tetrahedra.getLinkPath())
         mappedLeg.addObject('MechanicalObject', template='Vec3d', name='mappedLeg') # , showObject='1', showObjectScale=5)
-        mappedLeg.addObject('DeformableOnRigidFrameMapping', input2='@../../'+strLink0+'rigidBody/frames', input1='@../../'+strLink0+strLink1+str(i)+strLink2+'/tetras', output='@./mappedLeg', globalToLocalCoords='0', index=i)
+        mappedLeg.addObject('DeformableOnRigidFrameMapping', input2=FramesNode.frame1.getLinkPath(), input1=leg.tetras.getLinkPath(), output='@./mappedLeg', globalToLocalCoords='0', index=i)
 
         #visual model
         mappedVisualLeg=mappedLeg.addChild('mappedVisaulLeg'+str(i))
@@ -188,12 +195,11 @@ def SofiaSixLegs(
         mappedCollisionLeg=mappedLeg.addChild('mappedCollisionLeg'+str(i))
         mappedCollisionLeg.addObject('MechanicalObject', template='Vec3d', name='mappedCollisionLeg') # , showObject='1', showObjectScale=10, showColor=[1,0,1,1])
         mappedCollisionLeg.addObject('PointCollisionModel', color='1 0 0 1', group='1' )
-        mappedCollisionLeg.addObject('SubsetMapping', indices='@../../../'+strLink0+strLink1+str(i)+strLink2+'/boxROICollision.indices', input='@../../mappedLeg'+str(i)+'/mappedLeg')
+        mappedCollisionLeg.addObject('SubsetMapping', indices=leg.boxROICollision.indices.getLinkPath(), input='@../../mappedLeg'+str(i)+'/mappedLeg')
 
     if True:
         # print actuators
-        myController = SofiaController(sofia)
-        myController.init(actuators)
+        sofia.addObject(SofiaController(sofia, actuators))
 
     return sofia
 
