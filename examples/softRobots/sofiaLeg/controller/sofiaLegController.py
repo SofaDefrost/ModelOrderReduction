@@ -1,26 +1,32 @@
 # -*- coding: utf-8 -*-
 import Sofa
+import Sofa.Core
 from math import *
 
 def rotationPoint(Pos0, angle, brasLevier):
     size0 = len(Pos0);
-    posOut = [0.0]*3*size0;
+    posOut = [[0.0]*3 for i in range(size0)];
 
     for i in range(size0):
-        posOut[3*i] = Pos0[i][0] - brasLevier*cos(angle)
-        posOut[3*i+1] = Pos0[i][1] - brasLevier*sin(angle)
-        posOut[3*i+2] = Pos0[i][2];
+        posOut[i][0] = Pos0[i][0] - brasLevier*cos(angle)
+        posOut[i][1] = Pos0[i][1] - brasLevier*sin(angle)
+        posOut[i][2] = Pos0[i][2];
 
     return posOut
 
-class SofiaLegController(Sofa.PythonScriptController):
+class SofiaLegController(Sofa.Core.Controller):
+
+    def __init__(self, node, auto=True, forward=True, offset=0, *args, **kwargs):
+        Sofa.Core.Controller.__init__(self, *args, **kwargs)
+        self.initGraph(node)
+        self.setup(auto, forward, offset)
 
     def initGraph(self, node):
 
         self.node = node
         self.name = "SofiaLegControlManager"
         self.dt = self.node.findData('dt').value
-        self.initPos = self.node.getObject('actuatorState').findData('position').value
+        self.initPos = None
 
         # self.auto = 'Not Initialized'
 
@@ -35,7 +41,7 @@ class SofiaLegController(Sofa.PythonScriptController):
         # self.incr = 0
         # self.factor = 0
 
-    def init(self,auto=True,forward=True,offset=0):
+    def setup(self,auto=True,forward=True,offset=0):
 
         self.auto = auto
 
@@ -79,14 +85,17 @@ class SofiaLegController(Sofa.PythonScriptController):
         else:
             self.incr += 1
 
-    def onBeginAnimationStep(self,dt):
+    def onAnimateBeginEvent(self, event):
+        if self.initPos is None:
+            self.initPos = self.node.getObject('actuatorState').findData('position').value.tolist()
         if self.auto:
             self.factor +=1
             moduloResult = int( round( (self.factor * self.dt)*1000 ) ) % int( self.period*1000  )
             if moduloResult == 0:
                 self.move()
 
-    def onKeyPressed(self,c):
+    def onKeypressedEvent(self, event):
+        c = event['key']
 
         if (c == "+"):
             self.setDirectionForward()
