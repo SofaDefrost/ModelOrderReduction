@@ -15,19 +15,25 @@ def rotationPoint(Pos0, angle, brasLevier):
 
 class SofiaController(Sofa.Core.Controller):
 
+    def __init__(self, node, actuators, auto=True, *args, **kwargs):
+        Sofa.Core.Controller.__init__(self, *args, **kwargs)
+        self.initGraph(node)
+        self.setup(actuators, auto)
+
     def initGraph(self, node):
 
         self.node = node
         print (self.node.name)
         self.name = "SofiaControlManager"
 
-    def init(self,actuators,auto=True):
+    def setup(self, actuators, auto=True):
 
         self.auto = auto
         self.actuators = actuators
 
 
-    def onKeyPressed(self,c):
+    def onKeypressedEvent(self, event):
+        c = event['key']
 
         if (c == chr(18)):
             self.actuators[0].setDirectionBackward()
